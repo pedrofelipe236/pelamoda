@@ -232,53 +232,54 @@ export default async function handler(req, res) {
             const order_nsu =
                 req.query?.order_nsu;
 
+            const telefone =
+                String(req.query?.telefone || "").replace(/\D/g, "");
 
-            if (!order_nsu) {
-
+            if (!order_nsu || telefone.length < 10) {
                 return res.status(400).json({
-                    erro: "Pedido não informado"
+                    erro: "Informe o código do pedido e o WhatsApp usado na compra"
                 });
             }
-
 
             const url =
                 `${process.env.SUPABASE_URL}/rest/v1/pedidos` +
                 `?order_nsu=eq.${encodeURIComponent(order_nsu)}` +
-                `&select=numero_pedido,status,pagamento_url`;
-
+                `&select=numero_pedido,status,pagamento_url,telefone` +
+                `&limit=1`;
 
             const resposta =
                 await fetch(url, {
                     headers: {
-
                         apikey:
                             process.env.SUPABASE_SECRET_KEY,
-
                         Authorization:
                             `Bearer ${process.env.SUPABASE_SECRET_KEY}`
                     }
                 });
 
-
             const dados =
                 await resposta.json();
 
-
             if (!resposta.ok) {
-
                 return res.status(500).json({
                     erro: "Erro ao buscar pedido"
                 });
             }
 
-
             if (!dados.length) {
-
                 return res.status(404).json({
-                    erro: "Pedido não encontrado"
+                    erro: "Pedido não encontrado ou os dados não conferem"
                 });
             }
 
+            const telefoneCadastrado =
+                String(dados[0].telefone || "").replace(/\D/g, "");
+
+            if (!telefoneCadastrado || telefoneCadastrado !== telefone) {
+                return res.status(404).json({
+                    erro: "Pedido não encontrado ou os dados não conferem"
+                });
+            }
 
             return res.status(200).json({
                 numero_pedido:

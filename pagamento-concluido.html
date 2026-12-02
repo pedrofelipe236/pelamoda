@@ -218,6 +218,10 @@
             Em breve você receberá as próximas informações.
         </p>
 
+        <a href="acompanhar-pedido.html" class="btn" style="margin-bottom: 12px;">
+            Acompanhar meu pedido
+        </a>
+
         <a href="/" class="btn">
             Voltar para a loja
         </a>
@@ -247,8 +251,31 @@
 
         try {
 
+            let pedidosSalvos = [];
+            try {
+                pedidosSalvos = JSON.parse(
+                    localStorage.getItem("pelamodaPedidosConsulta") || "[]"
+                );
+            } catch (erro) {
+                console.warn("Não foi possível recuperar os dados locais do pedido.", erro);
+            }
+
+            const pedidoLocal = Array.isArray(pedidosSalvos)
+                ? pedidosSalvos.find(pedido => pedido?.order_nsu === orderNsu)
+                : null;
+
+            if (!pedidoLocal?.telefone) {
+                numeroPedido.textContent = "Pedido confirmado";
+                return;
+            }
+
+            const parametros = new URLSearchParams({
+                order_nsu: orderNsu,
+                telefone: String(pedidoLocal.telefone).replace(/\D/g, "")
+            });
+
             const resposta = await fetch(
-                `/api/buscar-pedido?order_nsu=${encodeURIComponent(orderNsu)}`
+                `/api/buscar-pedido?${parametros.toString()}`
             );
 
             const dados = await resposta.json();
