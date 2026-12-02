@@ -1,0 +1,15 @@
+PÊLAMODA — PACOTE COMPLETO SEM A CAMPANHA BLACK NOVEMBER
+
+Alterações desta versão:
+- Removida a barra de contagem regressiva da página inicial.
+- Removido o banner Black November do carrossel; o banner principal da marca foi mantido.
+- Removida a promoção automática por quantidade (2, 3 e 4 T-shirts) do carrinho, checkout e validação do pedido no servidor.
+- Removido o preço especial temporário da campanha para Croppeds.
+- Removido o aviso da Black November no checkout e liberada novamente a aplicação de cupons comuns.
+
+O que foi preservado:
+- Produtos, catálogo, estoque, carrinho, administração, frete, pagamento e integração com Supabase.
+- Preços promocionais individuais cadastrados nos produtos e cupons normais.
+- Identidade visual, fontes, imagens de produtos, banner principal e demais páginas.
+
+Antes de publicar, substitua os arquivos correspondentes no servidor e valide produto, carrinho, cupom e checkout no ambiente de teste.

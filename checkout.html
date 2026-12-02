@@ -268,8 +268,6 @@
 
                 </div>
 
-                <div id="blacknovember-checkout-aviso" hidden></div>
-
                 <div class="checkout-cupom">
     <label for="cupom">Cupom de desconto</label>
 
@@ -389,73 +387,6 @@ preencherDadosUsuario();
 
     const carrinhoCheckout =
         JSON.parse(localStorage.getItem("pelamodaCarrinho")) || [];
-
-    // Black November: T-shirts em pacotes e Croppeds por R$ 39,90.
-    function blackNovemberCheckoutAtiva() {
-        const inicio = Date.parse("2026-11-01T00:00:00-03:00");
-        const fim = Date.parse("2026-11-27T23:59:59-03:00");
-        return Date.now() >= inicio && Date.now() <= fim;
-    }
-
-    function checkoutEhCropped(item) {
-        return String(item?.categoria || "").trim().toLowerCase() === "cropped";
-    }
-
-    function calcularDescontoBlackNovember(itens) {
-        if (!blackNovemberCheckoutAtiva()) {
-            return { quantidadeElegivel: 0, quantidadeCroppeds: 0, descontoCentavos: 0 };
-        }
-
-        const unidades = [];
-        let quantidadeCroppeds = 0;
-
-        (itens || []).forEach(item => {
-            const quantidade = Math.max(0, Math.floor(Number(item.quantidade) || 0));
-            if (checkoutEhCropped(item)) {
-                quantidadeCroppeds += quantidade;
-                return;
-            }
-
-            const precoCentavos = Math.max(0, Math.round(Number(item.preco) * 100));
-            for (let i = 0; i < quantidade; i++) unidades.push(precoCentavos);
-        });
-
-        let descontoCentavos = 0;
-        const quantidadeElegivel = unidades.length;
-        const precosPacote = { 2: 9990, 3: 14490, 4: 18990 };
-
-        for (let i = 0; i < unidades.length; i += 4) {
-            const pacote = unidades.slice(i, i + 4);
-            const precoPacote = precosPacote[pacote.length];
-            if (!precoPacote) continue;
-
-            const subtotalPacote = pacote.reduce((total, preco) => total + preco, 0);
-            descontoCentavos += Math.max(0, subtotalPacote - precoPacote);
-        }
-
-        return { quantidadeElegivel, quantidadeCroppeds, descontoCentavos };
-    }
-
-    // Atualiza carrinhos antigos para o preço promocional dos Croppeds.
-    if (blackNovemberCheckoutAtiva()) {
-        let carrinhoFoiAtualizado = false;
-        carrinhoCheckout.forEach(item => {
-            if (!checkoutEhCropped(item)) return;
-            const precoAtual = Number(item.preco) || 0;
-            const precoBlackNovember = Math.min(precoAtual, 39.90);
-            if (Math.abs(precoAtual - precoBlackNovember) > 0.001) {
-                item.preco = precoBlackNovember;
-                carrinhoFoiAtualizado = true;
-            }
-        });
-        if (carrinhoFoiAtualizado) {
-            localStorage.setItem("pelamodaCarrinho", JSON.stringify(carrinhoCheckout));
-        }
-    }
-
-    let descontoBlackNovember = 0;
-    let quantidadeTshirtsBlackNovember = 0;
-    let blackNovemberAtivo = false;
 
     const checkoutItems =
         document.getElementById("checkout-items");
@@ -1150,45 +1081,6 @@ async function calcularFreteSuperFrete() {
         checkoutSubtotal.textContent =
             `R$ ${subtotal.toFixed(2).replace(".", ",")}`;
 
-        const promo = calcularDescontoBlackNovember(carrinhoCheckout);
-        descontoBlackNovember = promo.descontoCentavos / 100;
-        quantidadeTshirtsBlackNovember = promo.quantidadeElegivel;
-        blackNovemberAtivo =
-            descontoBlackNovember > 0 || promo.quantidadeCroppeds > 0;
-
-        // Ao entrar no checkout, o desconto por quantidade já vem aplicado.
-        if (!cupomAplicado) {
-            valorDesconto = descontoBlackNovember;
-        }
-
-        const avisoBlackNovember =
-            document.getElementById("blacknovember-checkout-aviso");
-        const areaCupom = document.querySelector(".checkout-cupom");
-
-        if (blackNovemberAtivo) {
-            avisoBlackNovember.hidden = false;
-            avisoBlackNovember.style.cssText =
-                "margin:14px 0;padding:13px 15px;border:1px solid #f4c7ad;border-radius:10px;background:#fff7f1;color:#8f350e;font-size:13px;line-height:1.5;";
-            const avisosPromocao = [];
-            if (descontoBlackNovember > 0) {
-                avisosPromocao.push(
-                    `Você ganhou ${formatarPreco(descontoBlackNovember)} de desconto em ${quantidadeTshirtsBlackNovember} T-shirt(s).`
-                );
-            }
-            if (promo.quantidadeCroppeds > 0) {
-                avisosPromocao.push(
-                    `${promo.quantidadeCroppeds} Cropped(s) por R$ 39,90 cada.`
-                );
-            }
-            avisoBlackNovember.innerHTML =
-                `<strong>BLACK NOVEMBER ATIVADA!</strong><br>` +
-                `${avisosPromocao.join("<br>")} A oferta já está aplicada ao total.`;
-            if (areaCupom) areaCupom.style.display = "none";
-        } else {
-            avisoBlackNovember.hidden = true;
-            if (areaCupom) areaCupom.style.display = "";
-        }
-
         atualizarTotalCheckout();
 
     }
@@ -1220,7 +1112,7 @@ async function calcularFreteSuperFrete() {
             checkoutDesconto.textContent =
                 `- R$ ${valorDesconto.toFixed(2).replace(".", ",")}`;
             document.getElementById("checkout-desconto-label").textContent =
-                blackNovemberAtivo ? "Desconto Black November" : "Cupom de desconto";
+                "Cupom de desconto";
         } else {
             linhaDesconto.style.display = "none";
         }
@@ -1248,13 +1140,6 @@ const checkoutDesconto =
     botaoAplicarCupom?.addEventListener(
     "click",
     async () => {
-if (blackNovemberAtivo) {
-    mensagemCupom.textContent =
-        "A oferta Black November não acumula com outros cupons.";
-    mensagemCupom.style.color = "#b42318";
-    return;
-}
-
 if (cupomAplicado) {
 
     cupomAplicado = "";
@@ -1713,9 +1598,7 @@ try {
                 const precoBase = precoPromocional > 0 && precoPromocional < precoNormal
                     ? precoPromocional
                     : precoNormal;
-                const precoAtual = blackNovemberCheckoutAtiva() && checkoutEhCropped(produto)
-                    ? Math.min(precoBase, 39.90)
-                    : precoBase;
+                const precoAtual = precoBase;
 
                 if (Math.abs(Number(item.preco) - precoAtual) > 0.001) {
                     item.preco = precoAtual;

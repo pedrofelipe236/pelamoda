@@ -41,16 +41,6 @@ async function carregarEstoqueAPI() {
     }
 
 
-    function blackNovemberEstaAtiva() {
-        const inicio = Date.parse("2026-11-01T00:00:00-03:00");
-        const fim = Date.parse("2026-11-27T23:59:59-03:00");
-        return Date.now() >= inicio && Date.now() <= fim;
-    }
-
-    function itemEhCropped(item) {
-        return String(item?.categoria || "").trim().toLowerCase() === "cropped";
-    }
-
     function obterPrecoBaseProduto(produto) {
         const precoNormal = Number(produto?.preco) || 0;
         const precoPromocional = Number(produto?.preco_promocional) || 0;
@@ -60,11 +50,7 @@ async function carregarEstoqueAPI() {
     }
 
     function obterPrecoVendaProduto(produto) {
-        const precoBase = obterPrecoBaseProduto(produto);
-        if (blackNovemberEstaAtiva() && itemEhCropped(produto)) {
-            return Math.min(precoBase, 39.90);
-        }
-        return precoBase;
+        return obterPrecoBaseProduto(produto);
     }
 
     function obterIdProdutoAtual() {
@@ -200,7 +186,7 @@ async function carregarEstoqueAPI() {
 
         const mensagem =
             encodeURIComponent(
-                `Vim pelo site da PêlaModa e quero a camisa ${nomeProduto}.
+                `Oxe! Vim pelo site da PêlaModa e quero a camisa ${nomeProduto}.
 
     Cor: ${corSelecionada}
     Tamanho: ${tamanhoSelecionado}
@@ -542,13 +528,8 @@ async function carregarEstoqueAPI() {
         paginaProduto.dataset.nome =
             produto.nome;
 
-const precoBaseVenda = obterPrecoBaseProduto(produto);
 const precoVenda = obterPrecoVendaProduto(produto);
 const temPromocao = precoVenda < Number(produto.preco);
-const promocaoBlackCropped =
-    blackNovemberEstaAtiva() &&
-    itemEhCropped(produto) &&
-    precoVenda < precoBaseVenda;
 
 paginaProduto.dataset.preco = precoVenda;
 
@@ -655,7 +636,7 @@ metaDescricao.setAttribute(
     </div>
 
     <span class="selo-promocao">
-        ${promocaoBlackCropped ? "BLACK NOVEMBER" : "PROMOÇÃO"}
+        PROMOÇÃO
     </span>
 `;
 
@@ -811,48 +792,6 @@ metaDescricao.setAttribute(
     }
 
 
-    // ======================================================
-    // BLACK NOVEMBER - DESCONTO AUTOMÁTICO POR QUANTIDADE
-    // Pacotes de até 4 T-shirts: 2 por R$ 99,90; 3 por R$ 144,90;
-    // 4 por R$ 189,90. Croppeds ficam por R$ 39,90.
-    // Para mais de 4, formam-se novos pacotes de até 4.
-    // ======================================================
-    function calcularDescontoBlackNovember(itens) {
-        const inicioCampanha = Date.parse("2026-11-01T00:00:00-03:00");
-        const fimCampanha = Date.parse("2026-11-27T23:59:59-03:00");
-        if (Date.now() < inicioCampanha || Date.now() > fimCampanha) {
-            return { quantidadeElegivel: 0, descontoCentavos: 0 };
-        }
-
-        const unidades = [];
-
-        (itens || []).forEach(item => {
-            if (itemEhCropped(item)) return;
-
-            const quantidade = Math.max(0, Math.floor(Number(item.quantidade) || 0));
-            const precoCentavos = Math.max(0, Math.round(Number(item.preco) * 100));
-
-            for (let i = 0; i < quantidade; i++) {
-                unidades.push(precoCentavos);
-            }
-        });
-
-        let descontoCentavos = 0;
-        const quantidadeElegivel = unidades.length;
-        const precosPacote = { 2: 9990, 3: 14490, 4: 18990 };
-
-        for (let i = 0; i < unidades.length; i += 4) {
-            const pacote = unidades.slice(i, i + 4);
-            const precoPacote = precosPacote[pacote.length];
-            if (!precoPacote) continue;
-
-            const subtotalPacote = pacote.reduce((total, preco) => total + preco, 0);
-            descontoCentavos += Math.max(0, subtotalPacote - precoPacote);
-        }
-
-        return { quantidadeElegivel, descontoCentavos };
-    }
-
     async function completarCategoriasCarrinho() {
         if (!carrinho.length) return;
 
@@ -880,11 +819,7 @@ metaDescricao.setAttribute(
                         ? Number(produto.preco_promocional) / 100
                         : null
                 };
-                let precoAtual = obterPrecoBaseProduto(produtoEmReais);
-
-                if (blackNovemberEstaAtiva() && itemEhCropped(produto)) {
-                    precoAtual = Math.min(precoAtual, 39.90);
-                }
+                const precoAtual = obterPrecoBaseProduto(produtoEmReais);
 
                 if (Math.abs(Number(item.preco) - precoAtual) > 0.001) {
                     item.preco = precoAtual;
@@ -895,48 +830,6 @@ metaDescricao.setAttribute(
             if (alterou) salvarCarrinho();
         } catch (erro) {
             console.error("Erro ao completar categorias do carrinho:", erro);
-        }
-    }
-
-    function atualizarResumoBlackNovemberCarrinho() {
-        const subtotalElemento = document.getElementById("cartSubtotal");
-        if (!subtotalElemento) return;
-
-        const resultado = calcularDescontoBlackNovember(carrinho);
-        let linhaDesconto = document.getElementById("cartBlackNovember");
-        let linhaTotal = document.getElementById("cartTotalBlackNovember");
-
-        if (resultado.descontoCentavos > 0) {
-            if (!linhaDesconto) {
-                linhaDesconto = document.createElement("div");
-                linhaDesconto.id = "cartBlackNovember";
-                linhaDesconto.style.cssText = "display:flex;justify-content:space-between;gap:12px;margin-top:8px;color:#198754;font-size:13px;";
-                subtotalElemento.parentElement.insertAdjacentElement("afterend", linhaDesconto);
-            }
-
-            linhaDesconto.innerHTML = `
-                <span>Desconto Black November (${resultado.quantidadeElegivel} T-shirts)</span>
-                <strong>- ${formatarPreco(resultado.descontoCentavos / 100)}</strong>
-            `;
-
-            if (!linhaTotal) {
-                linhaTotal = document.createElement("div");
-                linhaTotal.id = "cartTotalBlackNovember";
-                linhaTotal.style.cssText = "display:flex;justify-content:space-between;gap:12px;margin-top:8px;padding-top:8px;border-top:1px solid #eee;font-weight:800;";
-                linhaDesconto.insertAdjacentElement("afterend", linhaTotal);
-            }
-
-            const subtotal = carrinho.reduce(
-                (total, produto) => total + Number(produto.preco) * Number(produto.quantidade),
-                0
-            );
-            linhaTotal.innerHTML = `
-                <span>Total com desconto</span>
-                <strong>${formatarPreco(Math.max(0, subtotal - resultado.descontoCentavos / 100))}</strong>
-            `;
-        } else {
-            linhaDesconto?.remove();
-            linhaTotal?.remove();
         }
     }
 
@@ -1211,7 +1104,6 @@ metaDescricao.setAttribute(
             subtotalElemento.textContent =
                 "R$ 0,00";
 
-            atualizarResumoBlackNovemberCarrinho();
             return;
         }
 
@@ -1289,7 +1181,6 @@ metaDescricao.setAttribute(
         subtotalElemento.textContent =
             formatarPreco(subtotal);
 
-        atualizarResumoBlackNovemberCarrinho();
     }
 
     function finalizarCarrinhoWhatsApp() {
@@ -1300,7 +1191,7 @@ metaDescricao.setAttribute(
         }
 
         let mensagem =
-            "Vim pelo site da PêlaModa e quero finalizar este pedido:\n\n";
+            "Oxe! Vim pelo site da PêlaModa e quero finalizar este pedido:\n\n";
 
         let total = 0;
 
@@ -1514,13 +1405,8 @@ const produtosAtivos =
 
                     card.className =
                         "product";
-                        const precoBaseVenda = obterPrecoBaseProduto(produto);
                         const precoExibido = obterPrecoVendaProduto(produto);
                         const temPromocao = precoExibido < Number(produto.preco);
-                        const promocaoBlackCropped =
-                            blackNovemberEstaAtiva() &&
-                            itemEhCropped(produto) &&
-                            precoExibido < precoBaseVenda;
 
                     const coresProduto =
                         Array.isArray(produto.cores)
@@ -1569,7 +1455,7 @@ const produtosAtivos =
 
     ${
         temPromocao
-            ? `<span class="selo-promocao">${promocaoBlackCropped ? "BLACK NOVEMBER" : "PROMOÇÃO"}</span>`
+            ? `<span class="selo-promocao">PROMOÇÃO</span>`
             : ""
     }
 
@@ -1676,26 +1562,47 @@ const produtosAtivos =
     // INICIALIZAÇÃO
     // ======================================================
 async function atualizarLinkMeusPedidos() {
-  const linkDesktop = document.getElementById("linkMeusPedidosDesktop");
-  const linkMobile = document.getElementById("linkMeusPedidosMobile");
+    const linkDesktop =
+        document.getElementById("linkMeusPedidos");
 
-  if (!linkDesktop && !linkMobile) return;
+    const linkMobile =
+        document.getElementById("linkMeusPedidosMobile");
 
-  const { data: { user } } = await supabaseClient.auth.getUser();
+    if (!linkDesktop && !linkMobile) {
+        return;
+    }
 
-  const destino = user
-    ? "login.html"
-    : "acompanhar-pedido.html";
+    const {
+        data: { user }
+    } = await supabaseClient.auth.getUser();
 
-  if (linkDesktop) {
-    linkDesktop.href = destino;
-    linkDesktop.textContent = "Meus pedidos";
-  }
+    const links = [
+        linkDesktop,
+        linkMobile
+    ];
 
-  if (linkMobile) {
-    linkMobile.href = destino;
-    linkMobile.textContent = "MEUS PEDIDOS";
-  }
+    links.forEach(link => {
+        if (!link) return;
+
+        link.href = "login.html";
+        link.textContent = "Meus pedidos";
+
+        if (!user) {
+            link.onclick = function (event) {
+                event.preventDefault();
+
+                const confirmar = confirm(
+                    "Para acompanhar seus pedidos, você precisa entrar com sua conta. Deseja ir para o login?"
+                );
+
+                if (confirmar) {
+                    window.location.href = "login.html";
+                }
+            };
+        } else {
+            link.onclick = null;
+        }
+    });
 }
     document.addEventListener(
         "DOMContentLoaded",
@@ -1731,11 +1638,42 @@ if (botaoMenu && menuDropdown) {
             menuDropdown.classList.remove("ativo");
         }
     });
+    async function atualizarLinkMeusPedidos() {
 
+    const link =
+        document.getElementById("linkMeusPedidos");
+
+    if (!link) return;
+
+    const {
+        data: { user }
+    } = await supabaseClient.auth.getUser();
+
+    if (user) {
+
+        link.textContent =
+            "Meus pedidos";
+
+        link.href =
+            "login.html";
+
+        link.onclick = null;
+
+    } else {
+
+        link.textContent =
+            "Como comprar";
+
+        link.href =
+            "#como-comprar";
+
+        link.onclick = null;
+    }
+}
 }
 const campoBusca = document.getElementById("buscaProdutos");
+
 if (campoBusca) {
-    
     campoBusca.addEventListener("change", function () {
         const btnBuscarProdutos = document.getElementById("btnBuscarProdutos");
 
@@ -1770,5 +1708,5 @@ if (btnBuscarProdutos && campoBusca) {
     
     });
 }
-
+console.log("CAMPO BUSCA:", document.getElementById("buscaProdutos"));
 

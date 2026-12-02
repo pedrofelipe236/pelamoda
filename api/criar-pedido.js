@@ -795,11 +795,6 @@ export default async function handler(req, res) {
 
 
 
-        const inicioBlackNovember = Date.parse("2026-11-01T00:00:00-03:00");
-        const fimBlackNovember = Date.parse("2026-11-27T23:59:59-03:00");
-        const campanhaBlackNovemberAtiva =
-            Date.now() >= inicioBlackNovember && Date.now() <= fimBlackNovember;
-
         let valorProdutosCalculado = 0;
 
 
@@ -867,10 +862,7 @@ const categoriaProduto = String(produtoBanco.categoria || "tshirt")
     .trim()
     .toLowerCase();
 
-const precoReal =
-    campanhaBlackNovemberAtiva && categoriaProduto === "cropped"
-        ? Math.min(precoBase, 3990)
-        : precoBase;
+const precoReal = precoBase;
 
 
                 const quantidade =
@@ -1164,58 +1156,11 @@ const precoReal =
 
 
 
-        // Black November: 2 T-shirts por R$ 99,90 | 3 por R$ 144,90 | 4 por R$ 189,90.
-        // Croppeds custam R$ 39,90 cada durante a campanha.
-        const unidadesTshirts = [];
-
-        if (campanhaBlackNovemberAtiva) itensSeguros.forEach(item => {
-            if (item.categoria === "cropped") return;
-
-            const quantidade = Number(item.quantidade);
-            const precoCentavos = Number(item.preco);
-
-            for (let i = 0; i < quantidade; i++) {
-                unidadesTshirts.push(precoCentavos);
-            }
-        });
-
-        const precosPacoteBlackNovember = {
-            2: 9990,
-            3: 14490,
-            4: 18990
-        };
-
-        let descontoBlackNovemberCalculado = 0;
-
-        for (let i = 0; i < unidadesTshirts.length; i += 4) {
-            const pacote = unidadesTshirts.slice(i, i + 4);
-            const precoPacote = precosPacoteBlackNovember[pacote.length];
-            if (!precoPacote) continue;
-
-            const subtotalPacote = pacote.reduce((total, preco) => total + preco, 0);
-            descontoBlackNovemberCalculado += Math.max(0, subtotalPacote - precoPacote);
-        }
-
-        const temCroppedBlackNovember = campanhaBlackNovemberAtiva &&
-            itensSeguros.some(item =>
-                String(item.categoria || "").trim().toLowerCase() === "cropped" &&
-                Number(item.quantidade) > 0
-            );
-        const temOfertaBlackNovember =
-            descontoBlackNovemberCalculado > 0 || temCroppedBlackNovember;
-
-        let valorDescontoCalculado = descontoBlackNovemberCalculado;
-        let cupomAplicado = temOfertaBlackNovember
-            ? "BLACKNOVEMBER"
-            : null;
+        let valorDescontoCalculado = 0;
+        let cupomAplicado = null;
 
         if (cupom && cupom.trim()) {
 
-            if (temOfertaBlackNovember) {
-                return res.status(400).json({
-                    erro: "A oferta Black November não acumula com outros cupons."
-                });
-            }
 
 
 
